@@ -28,12 +28,28 @@ const reviewRequested = `{
 }`
 
 func TestParseForgejo(t *testing.T) {
-	ev, err := ParseForgejo("pull_request", []byte(reviewRequested), "Reviewer")
+	ev, err := ParseForgejo("pull_request", []byte(reviewRequested), "Reviewer", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if ev.Ref.Key() != "forgejo:kaji-dev/kakebo#12" || ev.HeadSHA != "abc123" {
 		t.Errorf("unexpected event: %+v", ev)
+	}
+}
+
+func TestParseForgejoOpened(t *testing.T) {
+	opened := strings.Replace(reviewRequested, "review_requested", "opened", 1)
+	opened = strings.Replace(opened, `"state": "open",`, `"state": "open", "user": {"login": "Kaji"},`, 1)
+	ev, err := ParseForgejo("pull_request", []byte(opened), "reviewer", []string{"kaji"})
+	if err != nil || ev.Ref.Key() != "forgejo:kaji-dev/kakebo#12" {
+		t.Fatalf("want event, got %+v, %v", ev, err)
+	}
+	for name, authors := range map[string][]string{"other author": {"someone"}, "no authors": nil} {
+		_, err := ParseForgejo("pull_request", []byte(opened), "reviewer", authors)
+		var ign ErrIgnored
+		if !errors.As(err, &ign) {
+			t.Errorf("%s: want ErrIgnored, got %v", name, err)
+		}
 	}
 }
 
@@ -50,7 +66,7 @@ func TestParseForgejoIgnored(t *testing.T) {
 	}
 	for name, c := range cases {
 		t.Run(name, func(t *testing.T) {
-			_, err := ParseForgejo(c.event, []byte(c.body), "reviewer")
+			_, err := ParseForgejo(c.event, []byte(c.body), "reviewer", nil)
 			var ign ErrIgnored
 			if !errors.As(err, &ign) {
 				t.Fatalf("want ErrIgnored, got %v", err)
@@ -63,7 +79,7 @@ func TestForgejoHandler(t *testing.T) {
 	var got []Event
 	h := &ForgejoHandler{
 		Secret:  []byte("s3cret"),
-		Parse:   func(h string, b []byte) (Event, error) { return ParseForgejo(h, b, "reviewer") },
+		Parse:   func(h string, b []byte) (Event, error) { return ParseForgejo(h, b, "reviewer", nil) },
 		Enqueue: func(e Event) { got = append(got, e) },
 		Log:     slog.New(slog.NewTextHandler(io.Discard, nil)),
 	}

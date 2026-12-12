@@ -47,6 +47,7 @@ internal/fix/       修正 bot の処理（直す指摘の選び出し・commit�
 | `REVIEWBOT_ORCA_BIN`       | `orca`                     | orca コマンド（systemd のユニットでは絶対パスを指定）   |
 | `REVIEWBOT_MODEL`          | （エージェントの既定）     | モデル（`agy models` で一覧）。ユニットでは `gemini-4-hydrogen` |
 | `REVIEWBOT_REVIEW_TIMEOUT` | `20m`                      | 1 件のレビューにかけてよい時間                          |
+| `REVIEWBOT_AUTO_AUTHORS`   | （空）                     | 依頼なしで、PR を開いた時点でレビューする作者のログイン名（カンマ区切り）。webhook に「Pull Request」イベントが要る |
 | `REVIEWBOT_EXCLUDE`        | （下の既定のパターン）     | 組み込みの除外パターン（カンマ区切り）。指定すると既定を置き換える。空文字なら既定では何も外さない |
 | `REVIEWBOT_MAX_DIFF_BYTES` | `204800`（200KB）          | 本文に載せる diff の上限（行番号付きの本文のバイト数）  |
 | `REVIEWBOT_MAX_FILES`      | `100`                      | 本文に載せるファイル数の上限                            |

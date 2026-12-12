@@ -28,6 +28,7 @@ type config struct {
 	ForgejoToken  string
 	WebhookSecret string
 	Reviewer      string
+	AutoAuthors   []string
 	LogLevel      slog.Level
 	Prep          prep.Options
 	OrcaBin       string
@@ -48,6 +49,7 @@ func loadConfig() (config, error) {
 	if err := c.LogLevel.UnmarshalText([]byte(getenv("REVIEWBOT_LOG_LEVEL", "info"))); err != nil {
 		return c, fmt.Errorf("REVIEWBOT_LOG_LEVEL: %w", err)
 	}
+	c.AutoAuthors = splitList(os.Getenv("REVIEWBOT_AUTO_AUTHORS"))
 	if v, ok := os.LookupEnv("REVIEWBOT_EXCLUDE"); ok {
 		c.Prep.Exclude = splitList(v) // 空文字なら何も除外しない
 	}
@@ -138,7 +140,7 @@ func run() error {
 	mux.Handle("POST /webhook/forgejo", &webhook.ForgejoHandler{
 		Secret: []byte(cfg.WebhookSecret),
 		Parse: func(h string, b []byte) (webhook.Event, error) {
-			return webhook.ParseForgejo(h, b, cfg.Reviewer)
+			return webhook.ParseForgejo(h, b, cfg.Reviewer, cfg.AutoAuthors)
 		},
 		Log: log,
 		Enqueue: func(ev webhook.Event) {

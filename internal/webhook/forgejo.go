@@ -79,14 +79,22 @@ type forgejoPayload struct {
 // ParseForgejo は検証済みの本文を Event に変換する。対象外なら ErrIgnored を返す。
 //
 // Forgejo はレビュー依頼を X-Forgejo-Event: pull_request（X-Forgejo-Event-Type: pull_request_review_request）で送る。
-// action が review_requested で、requested_reviewer が reviewer のものだけを拾う。
-func ParseForgejo(eventHeader string, body []byte, reviewer string) (Event, error) {
+// action が review_requested で、requested_reviewer が reviewer のものを拾う。
+// それに加えて、autoAuthors の誰かが PR を開いた（action が opened）ときも、依頼なしで拾う。
+func ParseForgejo(eventHeader string, body []byte, reviewer string, autoAuthors []string) (Event, error) {
 	if eventHeader != "pull_request" {
 		return Event{}, ErrIgnored{Reason: "event " + eventHeader}
 	}
 	var p forgejoPayload
 	if err := json.Unmarshal(body, &p); err != nil {
 		return Event{}, fmt.Errorf("decode payload: %w", err)
+	}
+	if p.Action == "opened" && p.PullRequest != nil {
+		for _, a := range autoAuthors {
+			if strings.EqualFold(a, p.PullRequest.User.Login) {
+				return openPR(p)
+			}
+		}
 	}
 	if p.Action != "review_requested" {
 		return Event{}, ErrIgnored{Reason: "action " + p.Action}
